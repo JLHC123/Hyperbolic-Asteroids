@@ -21,6 +21,14 @@ class Player:
         self.acceleration = 0.01
         self.turn_speed = 0.05
         self.q_position = get_q(self.p_position, self.angle)
+        
+class Rock:
+    def __init__(self):
+        self.p_position = 0.0 + 0.0j
+        self.angle = math.pi / 2
+        self.speed = 0.3
+        self.q_position = get_q(self.p_position, self.angle)
+    
 
 def main():
     pygame.init()
@@ -30,6 +38,15 @@ def main():
     clock = pygame.time.Clock()
     
     player = Player()
+    rock_1 = Rock()
+    rock_1.p_position = 0.3 - 0.3j
+    rock_1.angle = math.pi/3
+    rock_1.q_position = get_q(rock_1.p_position, rock_1.angle)
+    
+    rock_2 = Rock()
+    rock_2.p_position = -0.2 + 0.1j
+    rock_2.angle = 3 *  math.pi / 8
+    rock_1.q_position = get_q(rock_2.p_position, rock_2.angle)
     
     running = True
     
@@ -70,7 +87,11 @@ def main():
             player.speed = 0.0
             print("Stop player acceleration")            
         
+        
+        
         move_player(player)
+        move_player(rock_1)
+        move_player(rock_2)
         
         screen.fill((0,0,0))
         
@@ -78,9 +99,18 @@ def main():
         # White outline thickness 2, center 0 + 0j is (500, 500), and 400 is the radius
         pygame.draw.circle(screen, WHITE, CENTER, RADIUS, 2)
 
-        octagon_logic(screen, player)       
+        octagon_logic(screen, player)
+        octagon_logic(screen, rock_1) 
+        octagon_logic(screen, rock_2)      
         
-        draw_geodesic(player, screen)        
+        draw_geodesic(player, screen)
+        draw_geodesic(rock_1, screen)  
+        draw_geodesic(rock_2, screen)
+        
+        pixel_rock_1 = complex_to_pixel(rock_1.p_position, CENTER, RADIUS)
+        pygame.draw.circle(screen, RED, pixel_rock_1, 20) 
+        pixel_rock_2 = complex_to_pixel(rock_2.p_position, CENTER, RADIUS)
+        pygame.draw.circle(screen, RED, pixel_rock_2, 20)    
         pygame.display.flip()
         
     pygame.quit()
@@ -95,8 +125,7 @@ def octagon_logic(screen, player):
 def player_outside_octagon(player, octagon_circles_center_radius, octagon_edge_point_pairs, opposite_edges, octagon_points):
     which_circle = which_octagon_circle(player, octagon_circles_center_radius)
     if which_circle >= 1:
-        sister_edge = opposite_edges[which_circle - 1][1]
-        sister_circle = octagon_edge_point_pairs.index(sister_edge)
+        sister_circle = opposite_edges[which_circle - 1]
         og_player_angle, og_angle_1, og_angle_2 = get_first_set_of_angles(
             player, which_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points
             )
@@ -113,25 +142,25 @@ def get_second_set_of_angles(
     player, sister_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points, 
     og_player_angle, og_angle_1, og_angle_2
     ):
-    # say 0, x, 30
-    # vs 60, x, 90
     
     og_difference = (og_angle_2 - og_angle_1 + np.pi) % (2 * np.pi) - np.pi
     player_difference = (og_player_angle - og_angle_1 + np.pi) % (2 * np.pi) - np.pi
     percent_traversed = player_difference / og_difference
     
-    center, radius = octagon_circles_center_radius[sister_circle]
-    sister_point_1 = octagon_edge_point_pairs[sister_circle][1]
-    sister_point_2 = octagon_edge_point_pairs[sister_circle][0]
+    center, radius = octagon_circles_center_radius[sister_circle - 1]
+    sister_point_1 = octagon_edge_point_pairs[sister_circle - 1][1]
+    sister_point_2 = octagon_edge_point_pairs[sister_circle - 1][0]
     sister_angle_1 = np.angle(sister_point_1 - center)
     sister_angle_2 = np.angle(sister_point_2 - center)
     sister_difference = (sister_angle_2 - sister_angle_1 + np.pi) % (2 * np.pi) - np.pi
     
-    new_player_angle = sister_angle_1 + percent_traversed * sister_difference
+    # relative to the sister circle
+    sister_player_angle = sister_angle_1 + percent_traversed * sister_difference
     new_position = center + radius * complex(
-        np.cos(new_player_angle),
-        np.sin(new_player_angle)
+        np.cos(sister_player_angle),
+        np.sin(sister_player_angle)
     )
+    
     return new_position
 
 def get_first_set_of_angles(player, which_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points):
@@ -165,15 +194,7 @@ def edges(octagon_points):
         p = octagon_points[i]
         q = octagon_points[(i + 1) % 8]
         octagon_edge_point_pairs.append((p, q))
-    opposite_edges = []
-    opposite_edges.append((octagon_edge_point_pairs[0], octagon_edge_point_pairs[2]))
-    opposite_edges.append((octagon_edge_point_pairs[1], octagon_edge_point_pairs[3]))
-    opposite_edges.append((octagon_edge_point_pairs[4], octagon_edge_point_pairs[6]))
-    opposite_edges.append((octagon_edge_point_pairs[5], octagon_edge_point_pairs[7]))
-    opposite_edges.append((octagon_edge_point_pairs[2], octagon_edge_point_pairs[0]))
-    opposite_edges.append((octagon_edge_point_pairs[3], octagon_edge_point_pairs[1]))
-    opposite_edges.append((octagon_edge_point_pairs[6], octagon_edge_point_pairs[4]))
-    opposite_edges.append((octagon_edge_point_pairs[7], octagon_edge_point_pairs[5]))
+    opposite_edges = [3, 4, 1, 2, 7, 8, 5, 6]
     return octagon_edge_point_pairs, opposite_edges
 
 def octagon_circles(screen, octagon_points):
