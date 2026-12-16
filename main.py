@@ -90,12 +90,61 @@ def octagon_logic(screen, player):
     octagon_points = draw_octagon_points(screen)
     octagon_circles_center_radius = octagon_circles(screen, octagon_points)
     octagon_edge_point_pairs, opposite_edges = edges(octagon_points)
-    player_outside_octagon(screen, player, octagon_circles_center_radius, octagon_edge_point_pairs, opposite_edges, octagon_points)
+    player_outside_octagon(player, octagon_circles_center_radius, octagon_edge_point_pairs, opposite_edges, octagon_points)
 
-def player_outside_octagon(screen, player, octagon_circles_center_radius, octagon_edge_point_pairs, opposite_edges, octagon_points):
-    which_circle = which_circle(player, octagon_circles_center_radius)
+def player_outside_octagon(player, octagon_circles_center_radius, octagon_edge_point_pairs, opposite_edges, octagon_points):
+    which_circle = which_octagon_circle(player, octagon_circles_center_radius)
+    if which_circle >= 1:
+        sister_edge = opposite_edges[which_circle - 1][1]
+        sister_circle = octagon_edge_point_pairs.index(sister_edge)
+        og_player_angle, og_angle_1, og_angle_2 = get_first_set_of_angles(
+            player, which_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points
+            )
+        new_position = get_second_set_of_angles(
+            player, sister_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points,
+            og_player_angle, og_angle_1, og_angle_2
+            )
+        player.p_position = new_position
+        player.q_position = get_q(player.p_position, player.angle)     
+    else:
+        print("Point is inside octagon")
 
-def which_circle(player, octagon_circles_center_radius):
+def get_second_set_of_angles(
+    player, sister_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points, 
+    og_player_angle, og_angle_1, og_angle_2
+    ):
+    # say 0, x, 30
+    # vs 60, x, 90
+    
+    og_difference = (og_angle_2 - og_angle_1 + np.pi) % (2 * np.pi) - np.pi
+    player_difference = (og_player_angle - og_angle_1 + np.pi) % (2 * np.pi) - np.pi
+    percent_traversed = player_difference / og_difference
+    
+    center, radius = octagon_circles_center_radius[sister_circle]
+    sister_point_1 = octagon_edge_point_pairs[sister_circle][1]
+    sister_point_2 = octagon_edge_point_pairs[sister_circle][0]
+    sister_angle_1 = np.angle(sister_point_1 - center)
+    sister_angle_2 = np.angle(sister_point_2 - center)
+    sister_difference = (sister_angle_2 - sister_angle_1 + np.pi) % (2 * np.pi) - np.pi
+    
+    new_player_angle = sister_angle_1 + percent_traversed * sister_difference
+    new_position = center + radius * complex(
+        np.cos(new_player_angle),
+        np.sin(new_player_angle)
+    )
+    return new_position
+
+def get_first_set_of_angles(player, which_circle, octagon_circles_center_radius, octagon_edge_point_pairs, octagon_points):
+    p =  player.p_position
+    center, radius = octagon_circles_center_radius[which_circle - 1]
+    player_angle = np.angle(p - center)
+    point_1 = octagon_edge_point_pairs[which_circle - 1][0]
+    point_2 = octagon_edge_point_pairs[which_circle - 1][1]
+    angle_1 = np.angle(point_1 - center)
+    angle_2 = np.angle(point_2 - center)
+    return player_angle, angle_1, angle_2
+
+def which_octagon_circle(player, octagon_circles_center_radius):
     i = 1
     p = player.p_position
     for center_radius in octagon_circles_center_radius:
@@ -106,9 +155,9 @@ def which_circle(player, octagon_circles_center_radius):
             print(f"Point is inside circle {i}!")
             return i
         else:
-            print(f"Point is not inside circle {i}.")
             i += 1
     return -1
+
 def edges(octagon_points):
     octagon_edge_point_pairs = []
     opposite_edges = []
